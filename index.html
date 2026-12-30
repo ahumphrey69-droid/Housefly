@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Housefly backyard</title>
+<meta name="claude:search" content="A 3D third-person game prototype where you play a housefly in a randomly generated neighborhood of four houses and yards on a sunny street. Eat, drink and lay eggs before thirst or hunger kills you, then hatch from your own maggots. Crawl from floor to wall to ceiling, take off, dart about, skid on landing and fly through a tennis net or an open window into a house, and keep out of the pudding. Follow blue and brown scent wisps upwind through changing weather to find hidden sugar and poop. Sliders tune the speed, camera, wind and fisheye lens.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Housefly"><meta name="theme-color" content="#79b8e8">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<script>window.PHONE = /[?&]touch/.test(location.search) || (navigator.maxTouchPoints > 0 && matchMedia("(hover:none) and (pointer:coarse)").matches); if (PHONE) document.documentElement.className = "phone";</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#79b8e8;color:#1c2410;color-scheme:light;font:500 16px/1.4 "Familjen Grotesk",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #1c241099;opacity:0;transition:opacity .2s;pointer-events:none}
+#meters{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:18px;align-items:end;color:#fff;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000a;pointer-events:none}
+#meters b{display:block;height:12px;width:120px;margin-top:3px;border-radius:7px;background:#1c2410a0;overflow:hidden;transition:width .4s}
+#meters i{display:block;height:100%;border-radius:7px;transform-origin:0 50%}
+#water i{background:#3fb4ff}#food i{background:#ffc62e}#boost i{background:#d9f7ff}
+#meters .low i{background:#ff4a2e}#meters .low{color:#ffb3a3}
+#boost.locked i{background:#ff6a3d}
+#lives{display:flex;gap:5px;margin-top:4px;height:18px}
+#fps{position:fixed;right:14px;top:14px;color:#fff;font-weight:700;font-size:14px;text-align:right;text-shadow:0 1px 3px #000c;pointer-events:none;white-space:pre-line}
+#hint{position:fixed;left:0;right:0;bottom:64px;text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 4px #000a;padding:0 16px;transition:opacity .5s;pointer-events:none}
+#gen{position:fixed;left:18px;top:14px;color:#fff;font-weight:700;text-shadow:0 1px 4px #000a;pointer-events:none}
+#end{position:fixed;inset:0;display:grid;place-items:center;background:#0008;color:#fff;text-align:center;padding:20px}
+#end[hidden]{display:none}
+#end p{font-size:20px;margin:0 0 20px;max-width:30em}
+#card{position:fixed;inset:0;display:grid;place-items:center;padding:16px;overflow:auto;background:#1c241055}
+#card>div{background:#f6f3df;border-radius:18px;padding:18px 24px;width:min(900px,100%)}
+#card[hidden]{display:none}
+h1{margin:0 0 10px;font-size:32px;line-height:1.05}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px 36px}
+#tune>div:last-child{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;align-items:end}
+h2{font-size:18px;margin:0 0 6px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 14px}
+dt{font-weight:700}dd{margin:0}
+label{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:15px;margin-bottom:0}
+input{grid-column:1/-1;width:100%;height:22px;margin:0;accent-color:#c8371d}
+button{font:700 17px/1 "Familjen Grotesk",system-ui,sans-serif;min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#c8371d;color:#fff;cursor:pointer}
+button.quiet{background:#dcd8bb;color:#1c2410}
+.row#detail{margin-bottom:14px}#detail button{min-height:40px}#detail [aria-pressed=true]{background:#1c2410;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #1c2410;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center;margin-bottom:12px}.top h1{margin:0}
+/* thumbs: only on phones and tablets */
+.thumbs,#stick,#pause{display:none}
+.phone,.phone body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;position:fixed;inset:0;height:auto;width:100%}
+.phone #card{touch-action:pan-y;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));place-items:start center}
+.phone .desk{display:none}.phone div.thumbs{display:block}.phone .row.thumbs{display:flex}.phone .row button{min-height:44px;padding:0 16px;font-size:16px}
+.phone #meters{bottom:auto;top:max(12px,env(safe-area-inset-top));gap:12px;font-size:13px}.phone #meters b{height:9px;width:84px;margin-top:2px}
+.phone #gen{left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));font-size:14px}
+.phone #fps{right:max(16px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
+.phone #hint{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 58px)}
+@media (max-width:520px){.phone #meters{left:auto;right:calc(max(12px,env(safe-area-inset-right)) + 52px);transform:none;gap:9px}.phone #meters b{width:58px}.phone #gen{max-width:96px;line-height:1.2}}
+.phone.live #pause{display:grid;place-items:center;position:fixed;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:#1c241070}
+.phone.live div.pad{display:grid;place-items:center;align-content:center;position:fixed;border-radius:50%;color:#fff;font-weight:700;font-size:15px;background:#1c241066;box-shadow:inset 0 0 0 2px #fff9;text-shadow:0 1px 3px #000a;touch-action:none}
+.phone div.pad.on{background:#fff5}
+.phone.live #flyb{right:calc(max(18px,env(safe-area-inset-right)));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 6px);width:92px;height:92px}
+.phone.live #actb{right:calc(max(18px,env(safe-area-inset-right)) + 104px);bottom:calc(max(22px,env(safe-area-inset-bottom)));width:80px;height:80px;background:#c8371dcc}
+.phone.live #actb.off{display:none}
+.phone.live #stick.on{display:block;position:fixed;width:124px;height:124px;margin:-62px;border-radius:50%;background:#1c24103d;box-shadow:inset 0 0 0 2px #fff8;pointer-events:none}
+.phone #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fffc}
+.phone #stick.fast{box-shadow:inset 0 0 0 5px #d9f7ff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="The neighborhood, seen from behind the fly"></canvas>
+<div id="dot"></div><div id="hint" role="status"></div><div id="meters"><div id="water">Water<b><i></i></b></div><div id="food">Energy<b><i></i></b></div><div id="boost">Boost<b><i></i></b></div></div><div id="fps" hidden></div>
+<div id="gen"><span id="gen-n"></span><div id="lives" role="img"></div></div>
+<div id="end" hidden><div><h1>The line ends</h1><p id="why"></p><button id="again">New neighborhood</button></div></div>
+<div id="stick"><i></i></div><div id="actb" class="thumbs pad off" role="button">Eat</div><div id="flyb" class="thumbs pad" role="button">Take off</div><button id="pause" aria-label="Pause"><svg width="16" height="18" viewBox="0 0 16 18"><path d="M3 1v16M13 1v16" stroke="#fff" stroke-width="4"/></svg></button>
+<div id="card"><div>
+<div class="top"><h1>Housefly backyard</h1><div class="row"><button id="play" disabled>Loading the yard…</button><button id="defaults" class="quiet">Reset tuning</button></div></div>
+<div class="cols"><div>
+<div class="thumbs"><h2>Thumbs</h2><dl><dt>Left thumb</dt><dd>Stick, anywhere on the left half. Push past the ring to boost</dd><dt>Right thumb</dt><dd>Drag to look and aim</dd><dt>Fly button</dt><dd>Take off, then hold to climb. You can drag from it to steer</dd><dt>Red button</dt><dd>Appears when there is something to eat, drink, lay, carry or zap</dd><dt>Land</dt><dd>Fly into anything</dd></dl></div><div class="thumbs"><h2>Testing</h2></div><div class="row thumbs" id="tests" style="margin-bottom:14px"><button class="quiet" data-t="KeyN">New place</button><button class="quiet" data-t="KeyB">Breeze</button><button class="quiet" data-t="KeyG">Wear gear</button><button class="quiet" data-t="KeyO">Powerup</button><button class="quiet" data-t="KeyP">Gecko</button><button class="quiet" data-t="KeyJ">Ants</button><button class="quiet" data-t="KeyH">Next trap</button><button class="quiet" data-t="KeyF">Framerate</button></div>
+<div class="desk"><h2>On a surface</h2>
+<dl><dt>Hold left</dt><dd>Eat, drink, lay eggs or rub legs</dd><dt>Click left</dt><dd>Pick up or drop, zap with the taser hat</dd><dt>W S</dt><dd>Walk forward and back</dd><dt>A D</dt><dd>Turn</dd><dt>Mouse</dt><dd>Look around</dd><dt>Right click</dt><dd>Take off (or Space)</dd></dl>
+<h2>In the air</h2>
+<dl><dt>Mouse</dt><dd>Aim the fly</dd><dt>W A S D</dt><dd>Fly and strafe</dd><dt>Hold right</dt><dd>Climb (or Space)</dd><dt>C</dt><dd>Descend</dd><dt>Land</dt><dd>Fly into anything</dd></dl>
+<dl><dt>Left Shift</dt><dd>Boost, both modes</dd><dt>N</dt><dd>New neighborhood</dd><dt>B</dt><dd>Change the breeze</dd><dt>F</dt><dd>Show framerate</dd><dt>K G O</dt><dd>Testing: drop dead, wear gear, powerup</dd><dt>J P H</dt><dd>Testing: send ants, call a gecko, visit the traps</dd><dt>Esc</dt><dd>Pause and tune</dd></dl></div>
+</div><div id="tune"><h2>Stay alive, leave eggs</h2><p style="margin:0 0 14px">Thirst kills first, then hunger. Blue wisps lead upwind to sugar, brown ones to poop. Water you have to spot. Eating grows eggs. Lay them on poop, and once they are maggots you have another life. Hoard lives and ants come, but they hate cigarette butts. Don't sit still on walls: geckos. Never land on a glowing stove, in hot coffee, in pudding or on fly paper. Neighborhood <b id="where"></b>, breeze <b id="now"></b>.</p><h2>Graphics</h2><div class="row" id="detail" role="group" aria-label="Graphics"><button class="quiet" data-d="low">Low</button><button class="quiet" data-d="medium">Medium</button><button class="quiet" data-d="high">High</button></div><h2>Tuning</h2><div></div></div></div>
+
+</div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+try {
+  const { createGame, T } = await import('./game.js'), first = { ...T }, KEY = 'housefly-yard-tuning';
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in T) if (Number.isFinite(s[k])) T[k] = s[k]; if (s.thirst === 90) T.thirst = 120; } catch {}
+  const canvas = $('c'), G = createGame(canvas); window.lab = G;
+
+  const localStorageHas = k => { try { return k in JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return false; } };
+  const S = [['crawl', 'Crawl speed', 40, 260, 5], ['turn', 'Turn speed', 2, 10, .25], ['fly', 'Flight speed', 300, 1500, 25], ['momentum', 'Flight momentum', 0, 1, .05], ['coast', 'Coast', 0, 1, .05], ['drift', 'Idle drift', 0, 1, .05], ['skid', 'Skid', 0, 2.5, .1], ['zone', 'Darting zone', 0, 30, 1], ['hold', 'Corner camera delay', 0, .8, .02], ['swing', 'Corner camera speed', 3, 20, .5], ['lens', 'Fisheye', 0, 2, .05], ['mouse', 'Mouse sensitivity', .2, 3, .05], ['wind', 'Breeze strength', 0, 2, .05], ['range', 'Smell range', 1000, 6000, 50], ['thirst', 'Water lasts (sec)', 20, 400, 5], ['hunger', 'Food lasts (sec)', 30, 800, 10], ['sound', 'Sound', 0, 1, .05]];
+  $('tune').lastElementChild.insertAdjacentHTML('beforeend', S.map(([k, n, a, b, s]) => `<label>${n}<output id="o-${k}"></output><input type="range" id="t-${k}" min="${a}" max="${b}" step="${s}"></label>`).join(''));
+  const show = () => S.forEach(([k]) => { $('t-' + k).value = T[k]; $('o-' + k).textContent = +T[k].toFixed(2); }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch {} };
+  S.forEach(([k]) => $('t-' + k).addEventListener('input', e => { T[k] = +e.target.value; show(); save(); })); show();
+  $('defaults').onclick = () => { Object.assign(T, first); show(); save(); };
+
+  const PHONE = window.PHONE, SWAP = { 'Right click to take off': 'Tap Take off to fly', 'Mouse to aim, W to go, hold right click to climb. Fly into something to land': 'Right thumb aims, left thumb goes. Fly into something to land', 'Click to ': '', 'Hold left click': 'Hold the red button' }, words = s => PHONE ? Object.entries(SWAP).reduce((q, [a, b]) => q.replace(a, b), s) : s;
+  let detail = PHONE ? 'low' : 'medium'; try { detail = localStorage.getItem(KEY + '-detail') || detail; } catch {}
+  const picks = [...document.querySelectorAll('#detail button')], choose = d => { detail = d; G.setDetail(d); picks.forEach(b => b.setAttribute('aria-pressed', b.dataset.d === d)); try { localStorage.setItem(KEY + '-detail', d); } catch {} }; picks.forEach(b => b.onclick = () => choose(b.dataset.d)); choose(picks.some(b => b.dataset.d === detail) ? detail : 'medium'); if (PHONE && !localStorageHas('mouse')) { first.mouse = T.mouse = 2.2; show(); }
+
+  let lift = null, live = false, locked = false, since = 0; const cursor = { x: 0, y: 0 }, clear = () => { for (const k in G.keys) G.keys[k] = false; };
+  const now = () => { $('now').textContent = G.smell.weather.name; $('where').textContent = G.world.seed; }; now();
+  const pause = () => { now(); live = false; clear(); lift?.(); document.documentElement.classList.remove('live'); $('card').hidden = false; $('play').textContent = 'Keep flying'; };
+  const play = async () => { live = true; document.documentElement.classList.add('live'); $('card').hidden = true; $('play').blur(); since = performance.now(); G.startSound(); if (!PHONE) try { await canvas.requestPointerLock(); } catch { /* no lock here: steer with the free cursor */ } };
+  $('play').onclick = play; $('play').disabled = false; $('play').textContent = 'Play';
+  document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === canvas; if (was && !locked && live) pause(); });
+  addEventListener('blur', () => live && pause());
+  addEventListener('mousemove', e => { if (PHONE) return; cursor.x = e.clientX / innerWidth * 2 - 1; cursor.y = e.clientY / innerHeight * 2 - 1; if (live) G.mouse(e.movementX, e.movementY); });
+  addEventListener('contextmenu', e => live && e.preventDefault());
+  canvas.addEventListener('mousedown', e => { if (!live || PHONE) return; if (!locked) { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } if (G.S.mode === 'dead') return over ? again() : G.life.skip(); if (e.button === 0) G.press(); if (e.button === 2) { G.keys.RMB = true; G.takeoff(); } });
+  addEventListener('mouseup', e => { if (e.button === 2) G.keys.RMB = false; if (e.button === 0) G.keys.LMB = false; });
+  const dieTap = () => over ? again() : G.life.skip();
+  addEventListener('keydown', e => {
+    if (!live) return; if (e.code === 'Escape') return pause(); if (e.metaKey || e.ctrlKey) return;
+    if (/^(Key|Arrow|Space|Shift)/.test(e.code)) e.preventDefault(); if (e.repeat) return;
+if (G.S.mode === 'dead') { if (!/Shift/.test(e.code)) over ? again() : G.life.skip(); return; }
+    if (e.code === 'Space' && G.S.mode === 'ground') G.takeoff(); if (e.code === 'KeyN') again(); if (e.code === 'KeyK') G.life.die('test'); if (e.code === 'KeyF') { fpsOn = !fpsOn; $('fps').hidden = !fpsOn; } if (e.code === 'KeyG') { const k = ['case', 'water', 'food', 'hat'].find(k => k === 'hat' ? G.S.gear.hat !== 'ready' : !G.S.gear[k]); if (k) G.items.wear(k); } if (e.code === 'KeyP') G.geckos.visit(); if (e.code === 'KeyO') G.items.offer(); if (e.code === 'KeyJ') G.testAnts(); if (e.code === 'KeyH') G.tour();
+    if (e.code === 'KeyB') { G.smell.weather.next((G.smell.weather.i + 1) % 4); say(`Breeze shifting to ${G.smell.weather.name}`, 3000); } G.keys[e.code] = true;
+  });
+  addEventListener('keyup', e => { G.keys[e.code] = false; });
+
+  let note = 0; const say = (s, ms) => { $('hint').textContent = words(s); note = ms; };
+  G.say = say; let over = false, endAt = 0;
+  const label = () => { $('gen-n').textContent = 'Generation ' + G.S.gen; }, again = () => { if (over && performance.now() - endAt < 700) return; over = false; $('end').hidden = true; G.newWorld(); label(); say('A new neighborhood', 2500); }; label();
+  G.onBorn = n => { label(); say('Generation ' + n, 3500); };
+  G.onEnd = o => { over = true; endAt = performance.now(); const how = { thirst: 'Died of thirst', hunger: 'Starved', test: 'Dropped dead', gecko: 'Eaten by a gecko', burnt: 'Landed on a hot stove', coffee: 'Drowned in hot coffee', stuck: G.life.D.where === 'pudding' ? 'Stuck in the pudding' : 'Stuck to the fly paper' }[o.cause]; $('why').textContent = `${how} after ${o.generation === 1 ? 'one generation' : o.generation + ' generations'}. ${o.eggs ? 'The eggs had not hatched yet.' : 'There were no maggots to carry on.'}`; $('end').hidden = false; };
+  $('again').onclick = e => { e.stopPropagation(); again(); $('again').blur(); if (!locked && !PHONE) { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } };
+  G.onBonk = () => say('Bonk. That was glass.', 3000);
+  let mode = '', seen = { ground: 0, air: 0 }, fpsOn = false, tickHud = 0, drawn = ''; const bars = ['water', 'food', 'boost'].map(k => $(k).querySelector('i')), tracks = ['water', 'food'].map(k => $(k).querySelector('b'));
+  const maggot = on => `<svg width="30" height="16" viewBox="0 0 30 16" opacity="${on ? 1 : .38}"><path d="M4 11C8 3 13 15 18 7S25 5 26 6" fill="none" stroke="#1c2410" stroke-width="9" stroke-linecap="round"/><path d="M4 11C8 3 13 15 18 7S25 5 26 6" fill="none" stroke="#fbf0cf" stroke-width="6" stroke-linecap="round"/></svg>`;
+  const readouts = () => { const S = G.S; [[S.water, S.waterMax], [S.food, S.foodMax]].forEach(([v, m], i) => { bars[i].style.transform = `scaleX(${Math.max(0, Math.min(1, v / m))})`; tracks[i].style.width = (PHONE ? innerWidth < 521 ? 58 : 84 : 120) * m + 'px'; bars[i].closest('div').className = v < .25 ? 'low' : ''; }); const l = G.brood.lives(), key = l.join(); if (key !== drawn) { drawn = key; const n = l.filter(Boolean).length; $('lives').innerHTML = l.map(maggot).join(''); $('lives').setAttribute('aria-label', `${n} extra ${n === 1 ? 'life' : 'lives'}, ${l.length - n} still eggs`); }
+    if (fpsOn && performance.now() - tickHud > 400) { tickHud = performance.now(); const s = G.stats(); $('fps').textContent = `${s.fps} fps\nSharpness ${s.sharp}%\n${s.draws} draws, ${(s.tris / 1000).toFixed(0)}k triangles`; } }
+  // ---------- thumbs ----------
+  if (PHONE) {
+    const held = new Map(), stick = $('stick'), knob = stick.firstElementChild, R = 50, curve = v => Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84;
+    const push = (x, y) => { const l = Math.hypot(x, y), far = l > R * 1.45, k = l > R ? R / l : 1; knob.style.transform = `translate(${x * k}px,${y * k}px)`; stick.classList.toggle('fast', far); const X = curve(x * k / R), Y = curve(-y * k / R), K = G.keys; K.KeyD = Math.max(0, X); K.KeyA = Math.max(0, -X); K.KeyW = Math.max(0, Y); K.KeyS = Math.max(0, -Y); K.ShiftLeft = far; };
+    lift = () => { held.clear(); stick.classList.remove('on'); push(0, 0); G.keys.RMB = G.keys.LMB = false; $('flyb').classList.remove('on'); $('actb').classList.remove('on'); };
+    const start = role => e => { if (!live) return; e.preventDefault(); if (G.S.mode === 'dead') return dieTap(); let k = role; if (!k) k = e.clientX < innerWidth * .46 && ![...held.values()].some(h => h.k === 'stick') ? 'stick' : 'look'; held.set(e.pointerId, { k, x: e.clientX, y: e.clientY });
+      if (k === 'stick') { stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.classList.add('on'); push(0, 0); } if (k === 'fly') { $('flyb').classList.add('on'); G.keys.RMB = true; G.takeoff(); } if (k === 'act') { $('actb').classList.add('on'); G.press(); } };
+    canvas.addEventListener('pointerdown', start('')); $('flyb').addEventListener('pointerdown', start('fly')); $('actb').addEventListener('pointerdown', start('act'));
+    addEventListener('pointermove', e => { const h = held.get(e.pointerId); if (!h || !live) return; if (h.k === 'stick') push(e.clientX - h.x, e.clientY - h.y); else { G.mouse(e.clientX - h.x, e.clientY - h.y); h.x = e.clientX; h.y = e.clientY; } }, { passive: true });
+    const end = e => { const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); if (h.k === 'stick') { stick.classList.remove('on'); push(0, 0); } if (h.k === 'fly') { G.keys.RMB = false; $('flyb').classList.remove('on'); } if (h.k === 'act') { G.keys.LMB = false; $('actb').classList.remove('on'); } }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    $('pause').onclick = pause; document.addEventListener('visibilitychange', () => document.hidden && live && pause()); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault()); document.addEventListener('touchmove', e => live && e.preventDefault(), { passive: false });
+    canvas.addEventListener('webglcontextlost', () => { $('play').textContent = 'The phone ran out of graphics memory. Tap to reload'; $('play').onclick = () => location.reload(); if (live) { live = false; $('card').hidden = false; } });
+    $('tests').onclick = async e => { const t = e.target.dataset?.t; if (!t) return; await play(); dispatchEvent(new KeyboardEvent('keydown', { code: t })); G.keys[t] = false; };
+  }
+  const EAT = { water: 'Drink', sugar: 'Eat', fruit: 'Eat', crumb: 'Eat', poop: 'Lay' }; let shown = '';
+  const thumbs = () => { const S = G.S, c = G.can(), act = S.mode === 'dead' ? '' : c ? c[0].toUpperCase() + c.slice(1) : S.mode === 'ground' && EAT[S.on] || '', fly = S.mode === 'ground' ? 'Take off' : 'Climb', now = act + '|' + fly + S.mode; if (now === shown) return; shown = now; $('actb').classList.toggle('off', !act && !$('actb').classList.contains('on')); if (act) $('actb').textContent = act; $('flyb').textContent = fly; $('flyb').style.visibility = S.mode === 'dead' ? 'hidden' : ''; };
+  const hud = ms => { if (PHONE) thumbs();
+    $('dot').style.opacity = live && G.S.mode === 'air' ? .9 : 0; bars[2].style.transform = `scaleX(${G.S.charge})`; readouts(); $('boost').className = G.S.locked ? 'locked' : '';
+    note = Math.max(0, note - ms); if (note) { $('hint').style.opacity = live ? 1 : 0; mode = ''; return; }
+    const can = !PHONE && G.hint(); if (can && live) { $('hint').textContent = can; $('hint').style.opacity = 1; mode = ''; return; }
+    const spot = G.S.mode === 'ground' && !G.S.act ? { water: 'Hold left click to drink', sugar: 'Hold left click to eat', fruit: 'Hold left click to eat', crumb: 'Hold left click to eat', poop: 'Hold left click to lay eggs' }[G.S.on] : 0; if (spot && !PHONE) { $('hint').textContent = spot; $('hint').style.opacity = live ? 1 : 0; mode = ''; return; }
+    if (G.S.mode !== mode) { mode = G.S.mode; $('hint').textContent = words(mode === 'dead' ? '' : mode === 'ground' ? 'Right click to take off' : 'Mouse to aim, W to go, hold right click to climb. Fly into something to land'); }
+    seen[mode] += live ? ms : 0; $('hint').style.opacity = live && seen[mode] < 9000 ? 1 : 0;
+  };
+  let last = performance.now();
+  window.hudNow = () => { live = true; hud(16); live = false; }; if (!window.TEST) G.renderer.setAnimationLoop(now => { const ms = Math.max(1, now - last); last = now;
+    if (live && !locked && !PHONE && now - since > 600) { const e = v => Math.abs(v) > .75 ? (v - Math.sign(v) * .75) * 60 : 0; if (e(cursor.x) || e(cursor.y)) G.mouse(e(cursor.x), e(cursor.y)); }
+    G.frame(ms, live); hud(ms); });
+} catch (e) { $('play').textContent = 'The yard could not load. Try reloading.'; console.error(e); }
+</script></body></html>
