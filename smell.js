@@ -30,7 +30,7 @@ const win = atWindow(p); if (win) { out.multiplyScalar(.45); out.z += 110 * win.
   };
 
   // ---------- sugar and poop. Each has a fixed number of places in the world at a time; eaten sugar turns up somewhere else ----------
-  const SUGAR = 5, POOP = 5, BAIT = 1, GRIT = 90, RESPAWN = 20; // bait: a pudding that smells just like sugar
+  const SUGAR = 5, POOP = 2, FARTHER = 1.8, BAIT = 1, GRIT = 90, RESPAWN = 20; // bait: a pudding that smells just like sugar
   const sd = (x, y, z, a, b, c) => { const p = abs(x) - a, q = abs(y) - b, r = abs(z) - c; return hypot(max(p, 0), max(q, 0), max(r, 0)) + min(max(p, q, r), 0); };
   const cubes = [[-9, 8, 0, .3], [10, 8, -4, -.5], [1, 8, 17, 1.1], [0, 24, 3, .8]], coils = [[24, 15, 13, 0, 0], [14, 12.5, 33, 2, -1], [5, 10, 50, -1, 1]];
   const white = paint(0xffffff, { grid: 0, rough: .35 }), brown = paint(0x5a3517, { grid: 0, rough: .5 }), M = new THREE.Matrix4(), E = new THREE.Euler();
@@ -53,7 +53,7 @@ const win = atWindow(p); if (win) { out.multiplyScalar(.45); out.z += 110 * win.
   const settleAt = (s, spot) => { s.spot = spot; const p = spot.p; Object.assign(s.shape, { x: p.x, y: p.y, z: p.z }); s.group.position.copy(p); s.amount = 1; s.gone = 0; show(s); };
   let world = null;
   function pick(kind, lot, apart = 700) { // a free place of the right kind, not on top of another
-    const list = world.spots.filter(q => q.kinds.includes(kind[0]) && (lot === undefined || q.lot === lot)); let best = null, far = -1;
+    const list = world.spots.filter(q => q.kinds.includes(kind[0]) && !(kind === 'poop' && q.inside) && (lot === undefined || q.lot === lot)); let best = null, far = -1;
     for (let i = 0; i < 40 && list.length; i++) { const q = list[random() * list.length | 0]; let d = 1e9; for (const s of src) if (s.spot && !s.gone) d = min(d, s.spot.p.distanceTo(q.p)); if (d > apart) return q; if (d > far) { far = d; best = q; } } return best;
   }
   function eat(s, amount) { s.amount = max(0, s.amount - amount); const was = s.left; if (!s.amount) { s.gone = RESPAWN; } show(s); if (s.left !== was || s.gone) refreshShadows(); }
@@ -70,7 +70,7 @@ const win = atWindow(p); if (win) { out.multiplyScalar(.45); out.z += 110 * win.
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { range: { value: 2850 } },
     vertexShader: `attribute vec3 tan, info, col; uniform float range; varying float a, s; varying vec3 c;
       void main(){ vec4 m = modelViewMatrix*vec4(position,1.); float d = length(m.xyz); vec3 t = mat3(modelViewMatrix)*tan, o = cross(t, m.xyz/max(d,.01)); float l = length(o); o = l > .001 ? o/l : vec3(0,1,0);
-        m.xyz += o*info.y*max(info.z, d*.0022); c = col; s = info.y; a = info.x*smoothstep(4.,26.,d)*(1.-smoothstep(range*.35, range, d)); gl_Position = projectionMatrix*m; }`,
+        m.xyz += o*info.y*max(info.z, d*.0022); c = col; s = info.y; a = info.x*smoothstep(4.,26.,d)*(1.-smoothstep(range*.35, range, d / (col.r > col.b ? ${FARTHER.toFixed(1)} : 1.))); gl_Position = projectionMatrix*m; }`,
     fragmentShader: 'varying float a, s; varying vec3 c; void main(){ float e = 1.-s*s; gl_FragColor = vec4(c*(.8+.5*e), a*e*e); }' });
   const ribbons = new THREE.Mesh(geo, mat); ribbons.frustumCulled = false; ribbons.renderOrder = 3; scene.add(ribbons);
 
@@ -109,7 +109,8 @@ const win = atWindow(p); if (win) { out.multiplyScalar(.45); out.z += 110 * win.
   const S = { smell: [0, 0], shelter: 1, wind: V(), force: 0 };
   function begin(w, t) { // scatter everything over a new neighbourhood
     world = w; for (const s of src) s.spot = null;
-    const lure = w.marks.find(m => m.type === 'pudding'); src.forEach((s, i) => { s.remote = false; if (s.kind === 'bait') { if (lure) settleAt(s, { p: lure.p.clone() }); else s.gone = 1e9; } else settleAt(s, pick(s.kind, (i % SUGAR) % w.lots)); }); prime(t);
+    // one poop on your side of the street, one across it
+    const lure = w.marks.find(m => m.type === 'pudding'); src.forEach((s, i) => { s.remote = false; if (s.kind === 'bait') { if (lure) settleAt(s, { p: lure.p.clone() }); else s.gone = 1e9; } else settleAt(s, s.kind === 'poop' ? pick('poop', (random() * 2 | 0) + 2 * (i - SUGAR), 2500) : pick(s.kind, i % w.lots)); }); prime(t);
   }
   function prime(t) {
     strands.forEach((s, i) => { s.wait = (i % N) / N * LIFE + .001; });
@@ -119,7 +120,7 @@ const win = atWindow(p); if (win) { out.multiplyScalar(.45); out.z += 110 * win.
   const back = V();
   function update(dt, t, fly) {
     weather.update(dt); for (const s of src) if (s.gone && s.kind !== 'bait' && (s.gone -= dt) <= 0) { settleAt(s, pick(s.kind)); refreshShadows(); }
-    for (const s of src) if (s.spot) s.remote = s.spot.p.distanceTo(fly) > 6200; move(dt, t); write(); drift(dt, t, fly);
+    for (const s of src) if (s.spot) s.remote = s.spot.p.distanceTo(fly) > (s.kind === 'poop' ? 9500 : 6200); move(dt, t); write(); drift(dt, t, fly);
     const indoors = inHouse(fly); wind(fly, t, S.wind).multiplyScalar(indoors ? 0 : level()); const sp = S.wind.length(); // calm air behind walls and close to surfaces
     if (sp > 1) { const cover = trace(fly, back.copy(S.wind).multiplyScalar(-1 / sp), 220, 1); S.shelter += ((.3 + .7 * smooth(20, 220, cover)) * (.45 + .55 * smooth(3, 70, dist(fly))) - S.shelter) * (1 - exp(-6 * dt)); }
     S.wind.multiplyScalar(S.shelter); S.force = indoors ? 0 : level() * S.shelter; if (indoors) { const v = api.blow?.(fly, S.wind, true) ?? 0; S.force = v / 95; }

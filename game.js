@@ -239,7 +239,8 @@ export function createGame(canvas) {
     } else {
       const A = aim(V()), R = V().crossVectors(A, UP).normalize(), mvv = V().copy(S.v).divideScalar(T.fly).addScaledVector(S.dartV, 1 / 190), flat = S.pitch * .8;
       const F = V(sin(S.yaw) * cos(flat), sin(flat), cos(S.yaw) * cos(flat)), U = V().crossVectors(R, F).normalize();
-      face(q1, F, U); const L = V(clamp(mvv.addScaledVector(W.wind, (S.idle ? (-1.2 - .8 * S.strain) * (1 - clamp(T.drift)) : -1) / T.fly).dot(F), -1.2, 1.2) * .38, 0, clamp(mvv.dot(R), -1.2, 1.2) * .75);
+      face(q1, F, U); const L = V(clamp(mvv.addScaledVector(W.wind, (S.idle ? (-1.2 - .8 * S.strain) * (1 - clamp(T.drift)) : -1) / T.fly).dot(F), -1.2, 1.2) * .38, 0, clamp(mvv.dot(R), -1.2, 1.2) * (S.idle ? .75 : .22)); // steering sideways: a small lean, about 13 to 15 degrees at most. Darting on the spot keeps its big ones
+     
       if (S.reach > .01) { const t = F.clone().addScaledVector(touch, -F.dot(touch)).addScaledVector(V(0, 1, 0).addScaledVector(touch, -touch.y), .3); if (t.lengthSq() > .02) q1.slerp(face(q2, t.normalize(), touch), S.reach * S.reach * .8); }
       pose.q.slerp(q1, ease(26, dt)); pose.lean.lerp(L, ease(22, dt)); st.mode = 'fly';
     }
